@@ -58,6 +58,7 @@
   .nv{position:absolute;bottom:.6%;height:9.4%;width:24%;z-index:3;padding:0;border:0;border-radius:10px;background:transparent}
   .nv:hover{background:rgba(0,0,0,.08)}
   #app.phone #phone{transform:none;opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+  #app.phone.side #phone{right:136px;bottom:16px}
   #app.phone .ball{transform:translate(0,0) scale(0);opacity:0}
   .top{height:22px;border-bottom:2px solid var(--ink);text-align:center;font-size:11px;line-height:20px}
   .screen{position:absolute;left:5%;right:5%;top:16%;bottom:12%;overflow-y:auto;padding:6px;display:none;flex-direction:column;gap:6px}
@@ -211,8 +212,16 @@ new MutationObserver(setFace).observe(cat,{attributes:true,attributeFilter:["cla
 function fit(){
   const w=document.documentElement.clientWidth||innerWidth, h=document.documentElement.clientHeight||innerHeight;
   const ph=app.classList.contains("phone");
-  const bx=ph?132:164, by=ph?56:324, bw=ph?268:236, bh=ph?504:236;
-  const k=Math.min(w/bw,h/bh,ph?2.6:1.4);
+  let bx=164, by=324, bw=236, bh=236, k=Math.min(w/bw,h/bh,1.4);
+  if(ph){
+    /* Dos disposiciones: móvil ENCIMA del gato (zona 268x504) o móvil AL LADO del gato (zona 388x373).
+       Se elige la que deje el móvil más grande según la forma del bloque. */
+    const ks=Math.min(w/268,h/504), kl=Math.min(w/388,h/373);
+    const side=kl>ks*1.05;
+    if(app.classList.contains("side")!==side) app.classList.toggle("side",side);
+    if(side){ bx=12; by=187; bw=388; bh=373; k=Math.min(kl,3.2); }
+    else{ bx=132; by=56; bw=268; bh=504; k=Math.min(ks,3.2); }
+  }else if(app.classList.contains("side")) app.classList.remove("side");
   const tx=w-(bx+bw)*k, ty=h-(by+bh)*k;
   app.style.transform="translate("+tx+"px,"+ty+"px) scale("+k+")";
 }
