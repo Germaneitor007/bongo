@@ -103,6 +103,22 @@
   .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
   @keyframes dot{50%{transform:translateY(-4px)}}
   .nav button{border:0;background:none;font-size:16px}
+  /* ===== SOLO MÓVIL/TÁCTIL: la clase "touch" solo se añade en pantallas táctiles, el PC no cambia ===== */
+  .touch *{-webkit-tap-highlight-color:transparent}
+  .touch button,.touch #cat,.touch .ball{touch-action:manipulation}
+  .touch .screen{overscroll-behavior:contain}
+  .touch #app.open .ball:hover{transform:translate(var(--x),var(--y)) scale(1) rotate(0)}
+  .touch #app.open .ball:active{transform:translate(var(--x),var(--y)) scale(.9);transition:transform .1s;transition-delay:0s}
+  .touch .ball:hover img.alt{opacity:0}
+  .touch .ball.has-alt:hover img.base{opacity:1}
+  .touch .ball:active img.alt{opacity:1}
+  .touch .ball.has-alt:active img.base{opacity:0}
+  .touch .hit:hover~img{transform:none}
+  .touch .hit:active~img{transform:scale(.97)}
+  .touch .nv:hover{background:transparent}
+  .touch .nv:active{background:rgba(0,0,0,.08)}
+  .touch .inp input{font-size:16px}
+  .touch #code-in{font-family:system-ui,sans-serif;font-weight:700;font-size:16px}
 </style>
 </head>
 <body>
@@ -627,6 +643,31 @@ applyHat();
 
 $("#send").onclick=()=>{ send($("#txt").value); $("#txt").value=""; };
 $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#send").click(); } });
+
+/* ====== MÓVIL / TÁCTIL (solo se activa si el dispositivo principal es táctil; el PC no se toca) ====== */
+(function(){
+  let touch=false;
+  try{ touch=matchMedia("(hover: none) and (pointer: coarse)").matches; }catch(e){}
+  if(!touch) return;
+  document.documentElement.classList.add("touch");
+  /* Caricia con el dedo: arrastrar de lado a lado sobre el gato */
+  let lastX=null, dir=0, revs=[], idle;
+  const calm=()=>{ cat.classList.remove("happy"); revs=[]; dir=0; };
+  cat.addEventListener("touchmove",e=>{
+    const x=e.touches[0].clientX, now=Date.now();
+    if(lastX!==null && Math.abs(x-lastX)>=3){
+      const d=x>lastX?1:-1;
+      if(dir && d!==dir) revs.push(now);
+      dir=d; lastX=x;
+      revs=revs.filter(t=>now-t<900);
+      if(revs.length>=3) cat.classList.add("happy");
+    } else if(lastX===null) lastX=x;
+    if(cat.classList.contains("happy")){ clearTimeout(idle); idle=setTimeout(calm,600); }
+  },{passive:true});
+  const end=()=>{ lastX=null; clearTimeout(idle); calm(); };
+  cat.addEventListener("touchend",end);
+  cat.addEventListener("touchcancel",end);
+})();
 </script>
 </body>
 </html>
