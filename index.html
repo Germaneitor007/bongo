@@ -669,5 +669,48 @@ $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(
   cat.addEventListener("touchcancel",end);
 })();
 </script>
+
+<!-- ===== MODO MÓVIL ===== -->
+<style>
+  #app.movil #b1{--x:-100px;--y:-60px}
+  #app.movil #b2{--x:0px;--y:-125px}
+  #app.movil #b3{--x:100px;--y:-60px}
+  #app.movil #cat{transition:right .4s}
+  #app.movil.phone #phone{right:16px;bottom:138px}
+  #app.movil.phone #cat{right:81px}
+</style>
+<script>
+/* true = en el celular el teléfono aparece ya abierto */
+const ABRIR_MOVIL_AL_ENTRAR = true;
+
+function fitMovil(){
+  const w = document.documentElement.clientWidth || innerWidth;
+  const h = document.documentElement.clientHeight || innerHeight;
+  const movil = document.documentElement.classList.contains("touch") && h > w;
+  app.classList.toggle("movil", movil);
+  if(!movil) return false;   /* PC: todo sigue igual */
+
+  const tel = app.classList.contains("phone");
+  const [bx,by,bw,bh] = tel ? [140,62,248,498] : [184,300,290,260];
+  const k = Math.min(w/bw, h/bh, tel ? 3.2 : 1.5);
+  const tx = (w - bw*k)/2 - bx*k;
+  const ty = (h - bh*k)/2 - by*k;
+  app.style.transform = "translate("+tx+"px,"+ty+"px) scale("+k+")";
+  return true;
+}
+
+addEventListener("resize", fitMovil);
+addEventListener("load", fitMovil);
+setTimeout(fitMovil, 300);
+setTimeout(fitMovil, 1200);
+if(window.ResizeObserver) new ResizeObserver(fitMovil).observe(document.documentElement);
+new MutationObserver(()=>setTimeout(fitMovil)).observe(app, {attributes:true, attributeFilter:["class"]});
+
+if(ABRIR_MOVIL_AL_ENTRAR && document.documentElement.classList.contains("touch") && innerHeight > innerWidth){
+  app.classList.add("phone");
+  show("s-menu");
+}
+fitMovil();
+</script>
 </body>
 </html>
