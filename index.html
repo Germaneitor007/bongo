@@ -687,26 +687,22 @@ $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(
 /* true = al entrar en modo móvil, el teléfono aparece ya abierto */
 const ABRIR_MOVIL_AL_ENTRAR = true;
 
-/* Medidas de activación del modo móvil en PC:
-   - Pestaña abierta directamente: ancho de la pestaña <= 776 y espacio vertical.
-   - Dentro de Google Sites (iframe): se usa el ancho de la VENTANA del navegador (outerWidth),
-     que se puede consultar desde el propio iframe. Se resta MARGEN_VENTANA.
-   - Móviles táctiles: detección vertical original. */
+/* Activación del modo móvil:
+   - PC: umbral de 776 px para la ventana del navegador.
+   - Google Sites: outerWidth menos el margen de la ventana.
+   - Dispositivos táctiles: detección vertical original. */
 const ANCHO_MAX_PESTANA = 776;
 const MARGEN_VENTANA = 16;
-const ANCHO_MIN_APILADO = 420;   /* respaldo si el navegador no da outerWidth */
+const ANCHO_MIN_APILADO = 420; /* Respaldo si outerWidth no está disponible. */
 const enIframe = (()=>{ try{ return self !== top; }catch(e){ return true; } })();
+const root = document.documentElement;
 
 function anchoPestana(){
-  if(!enIframe) return document.documentElement.clientWidth || innerWidth;
+  if(!enIframe) return root.clientWidth || innerWidth;
   return window.outerWidth ? window.outerWidth - MARGEN_VENTANA : 0;
 }
 
-function esMovil(){
-  const w = document.documentElement.clientWidth || innerWidth;
-  const h = document.documentElement.clientHeight || innerHeight;
-  const tactil = document.documentElement.classList.contains("touch");
-
+function esMovil(w, h, tactil){
   if(tactil) return h > w;
   if(enIframe){
     const p = anchoPestana();
@@ -715,34 +711,27 @@ function esMovil(){
   return h > w && w <= ANCHO_MAX_PESTANA;
 }
 
-/* El iframe no siempre recibe un evento resize cuando cambia la ventana exterior. */
-setInterval(()=>fitMovil(), 400);
-
-/* Para medir: añade ?medir a la dirección del propio recuadro de Bongo. */
-if(/[?&]medir\b/.test(location.search)){
-  const d = document.createElement("div");
-  d.style.cssText = "position:fixed;left:4px;top:4px;z-index:99999;background:#000;color:#0f0;font:11px monospace;padding:3px 6px;pointer-events:none";
-  document.body.appendChild(d);
-  setInterval(()=>{
-    d.textContent = "bloque "+document.documentElement.clientWidth+"x"+document.documentElement.clientHeight
-      +" | ventana "+window.outerWidth+"x"+window.outerHeight+" | usado "+anchoPestana();
-  }, 300);
-}
-
 let eraMovil = false;
 let abiertoAuto = false;
+let ultimoAjusteMovil = "";
 
 function fitMovil(){
-  const w = document.documentElement.clientWidth || innerWidth;
-  const h = document.documentElement.clientHeight || innerHeight;
-  const movil = esMovil();
+  /* Las medidas se leen una sola vez por comprobación. */
+  const w = root.clientWidth || innerWidth;
+  const h = root.clientHeight || innerHeight;
+  const tactil = root.classList.contains("touch");
+  const movil = esMovil(w, h, tactil);
 
-  app.classList.toggle("movil", movil);
+  /* Evita modificar la clase en cada comprobación si el estado no ha cambiado. */
+  if(app.classList.contains("movil") !== movil){
+    app.classList.toggle("movil", movil);
+  }
 
   /* Abre el teléfono al entrar en el modo móvil y lo cierra al volver al modo PC,
      pero solo si fue este sistema el que lo abrió automáticamente. */
   if(movil !== eraMovil){
     eraMovil = movil;
+    ultimoAjusteMovil = "";
 
     if(movil && ABRIR_MOVIL_AL_ENTRAR && !app.classList.contains("phone")){
       app.classList.remove("open");
@@ -755,10 +744,12 @@ function fitMovil(){
     }
   }
 
-  if(!movil) return false; /* Fuera del modo móvil, el fit() original de PC se encarga. */
+  if(!movil){
+    ultimoAjusteMovil = "";
+    return false; /* Fuera del modo móvil, el fit() original de PC se encarga. */
+  }
 
   const tel = app.classList.contains("phone");
-  const tactil = document.documentElement.classList.contains("touch");
 
   /* Escoge entre teléfono encima de Bongo o teléfono al lado de Bongo.
      En móviles táctiles se mantiene la disposición vertical original. */
@@ -769,6 +760,12 @@ function fitMovil(){
   if(app.classList.contains("side") !== lado){
     app.classList.toggle("side", lado);
   }
+
+  /* El iframe puede comprobarse cada 400 ms. Si nada relevante ha cambiado,
+     no recalculamos ni volvemos a escribir el transform. */
+  const firma = [w, h, tel ? 1 : 0, tactil ? 1 : 0, lado ? 1 : 0].join("|");
+  if(firma === ultimoAjusteMovil) return true;
+  ultimoAjusteMovil = firma;
 
   const [bx,by,bw,bh] = tel
     ? (lado ? [12,187,388,373] : [140,62,248,498])
@@ -786,13 +783,16 @@ addEventListener("resize", fitMovil);
 addEventListener("load", fitMovil);
 setTimeout(fitMovil, 300);
 setTimeout(fitMovil, 1200);
-if(window.ResizeObserver) new ResizeObserver(fitMovil).observe(document.documentElement);
+if(window.ResizeObserver) new ResizeObserver(fitMovil).observe(root);
 new MutationObserver(()=>setTimeout(fitMovil)).observe(app, {
   attributes:true,
   attributeFilter:["class"]
 });
 
 fitMovil();
+
+/* En Google Sites el iframe puede no recibir resize al cambiar la ventana exterior. */
+if(enIframe) setInterval(fitMovil, 400);
 </script>
 
 
