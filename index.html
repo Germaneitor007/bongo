@@ -682,12 +682,38 @@ $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(
 <script>
 /* true = en el celular el teléfono aparece ya abierto */
 const ABRIR_MOVIL_AL_ENTRAR = true;
+/* Ventana estrecha en PC: si es más alta que ancha y mide como máximo este ancho (px), usa el modo móvil.
+   Pon 0 si no quieres que el PC lo use nunca. */
+const ANCHO_MAX_MOVIL = 700;
+
+function esMovil(){
+  const w = document.documentElement.clientWidth || innerWidth;
+  const h = document.documentElement.clientHeight || innerHeight;
+  const tactil = document.documentElement.classList.contains("touch");
+  return h > w && (tactil || w <= ANCHO_MAX_MOVIL);
+}
+
+let eraMovil = false, abiertoAuto = false;
 
 function fitMovil(){
   const w = document.documentElement.clientWidth || innerWidth;
   const h = document.documentElement.clientHeight || innerHeight;
-  const movil = document.documentElement.classList.contains("touch") && h > w;
+  const movil = esMovil();
   app.classList.toggle("movil", movil);
+
+  /* al entrar en modo móvil se abre el teléfono; al volver al PC se cierra si lo abrió solo */
+  if(movil !== eraMovil){
+    eraMovil = movil;
+    if(movil && ABRIR_MOVIL_AL_ENTRAR && !app.classList.contains("phone")){
+      app.classList.remove("open");
+      app.classList.add("phone");
+      show("s-menu");
+      abiertoAuto = true;
+    }else if(!movil && abiertoAuto){
+      app.classList.remove("phone");
+      abiertoAuto = false;
+    }
+  }
   if(!movil) return false;   /* PC: todo sigue igual */
 
   const tel = app.classList.contains("phone");
@@ -705,14 +731,11 @@ setTimeout(fitMovil, 300);
 setTimeout(fitMovil, 1200);
 if(window.ResizeObserver) new ResizeObserver(fitMovil).observe(document.documentElement);
 new MutationObserver(()=>setTimeout(fitMovil)).observe(app, {attributes:true, attributeFilter:["class"]});
-
-if(ABRIR_MOVIL_AL_ENTRAR && document.documentElement.classList.contains("touch") && innerHeight > innerWidth){
-  app.classList.add("phone");
-  show("s-menu");
-}
 fitMovil();
 </script>
-\n\n<!-- ===== MOVER A BONGO CON EL DEDO ===== -->
+
+
+<!-- ===== MOVER A BONGO CON EL DEDO ===== -->
 <style>
   .touch #app.movil #cat{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .touch #app.movil:not(.arrastrando){transition:transform .5s cubic-bezier(.3,1.25,.4,1),translate .3s !important}
