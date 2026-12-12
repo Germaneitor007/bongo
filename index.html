@@ -679,36 +679,49 @@ $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(
   #app.movil #cat{transition:right .4s}
   #app.movil.phone #phone{right:16px;bottom:138px}
   #app.movil.phone #cat{right:81px}
+  /* En recuadros suficientemente anchos, teléfono y Bongo se colocan lado a lado */
   #app.movil.phone.side #phone{right:136px;bottom:16px}
   #app.movil.phone.side #cat{right:16px}
 </style>
 <script>
-/* true = al entrar en modo móvil el teléfono aparece ya abierto */
+/* true = al entrar en modo móvil, el teléfono aparece ya abierto */
 const ABRIR_MOVIL_AL_ENTRAR = true;
-/* PC (no táctil): cuando la web apila el bloque debajo, el recuadro se vuelve ancho.
-   Si mide al menos este ancho (px) se usa el modo móvil. La columna normal de PC es más estrecha. */
-const ANCHO_MIN_APILADO = 420;
 
-const enIframe = (()=>{ try{ return self!==top; }catch(e){ return true; } })();
-const FORZAR_MOVIL = /[?&]movil\b/.test(location.search);   /* para probar: añade ?movil a la dirección */
+/* Medidas de activación:
+   - Pestaña abierta directamente: activa el modo móvil a 776 px de ancho o menos,
+     siempre que el espacio sea vertical. La prueba dio 776 x 959 px.
+   - Dentro de Google Sites (iframe): no se puede leer el tamaño de la pestaña exterior.
+     Se detecta el diseño apilado por el ancho del propio recuadro: 420 px o más.
+   - En móviles táctiles se mantiene la detección vertical original. */
+const ANCHO_MAX_PESTANA = 776;
+const ANCHO_MIN_APILADO = 420;
+const enIframe = (()=>{ try{ return self !== top; }catch(e){ return true; } })();
 
 function esMovil(){
   const w = document.documentElement.clientWidth || innerWidth;
   const h = document.documentElement.clientHeight || innerHeight;
-  if(document.documentElement.classList.contains("touch")) return h > w;   /* móvil real: como antes */
-  return FORZAR_MOVIL || (enIframe && w >= ANCHO_MIN_APILADO);
+  const tactil = document.documentElement.classList.contains("touch");
+
+  if(tactil) return h > w;
+  if(enIframe) return w >= ANCHO_MIN_APILADO;
+  return h > w && w <= ANCHO_MAX_PESTANA;
 }
 
-let eraMovil = false, abiertoAuto = false;
+let eraMovil = false;
+let abiertoAuto = false;
 
 function fitMovil(){
   const w = document.documentElement.clientWidth || innerWidth;
   const h = document.documentElement.clientHeight || innerHeight;
   const movil = esMovil();
+
   app.classList.toggle("movil", movil);
 
+  /* Abre el teléfono al entrar en el modo móvil y lo cierra al volver al modo PC,
+     pero solo si fue este sistema el que lo abrió automáticamente. */
   if(movil !== eraMovil){
     eraMovil = movil;
+
     if(movil && ABRIR_MOVIL_AL_ENTRAR && !app.classList.contains("phone")){
       app.classList.remove("open");
       app.classList.add("phone");
@@ -719,29 +732,32 @@ function fitMovil(){
       abiertoAuto = false;
     }
   }
-  if(!movil) return false;   /* PC: todo sigue igual */
+
+  if(!movil) return false; /* Fuera del modo móvil, el fit() original de PC se encarga. */
 
   const tel = app.classList.contains("phone");
   const tactil = document.documentElement.classList.contains("touch");
-  /* recuadro ancho en PC: teléfono y gato lado a lado para aprovechar el espacio */
-  const ks = Math.min(w/248, h/498), kl = Math.min(w/388, h/373);
-  const lado = tel && !tactil && kl > ks*1.05;
-  if(app.classList.contains("side") !== lado) app.classList.toggle("side", lado);
 
-  const [bx,by,bw,bh] = tel ? (lado ? [12,187,388,373] : [140,62,248,498]) : [184,300,290,260];
+  /* Escoge entre teléfono encima de Bongo o teléfono al lado de Bongo.
+     En móviles táctiles se mantiene la disposición vertical original. */
+  const ks = Math.min(w/248, h/498);
+  const kl = Math.min(w/388, h/373);
+  const lado = tel && !tactil && kl > ks*1.05;
+
+  if(app.classList.contains("side") !== lado){
+    app.classList.toggle("side", lado);
+  }
+
+  const [bx,by,bw,bh] = tel
+    ? (lado ? [12,187,388,373] : [140,62,248,498])
+    : [184,300,290,260];
+
   const k = Math.min(w/bw, h/bh, tel ? 3.2 : 1.5);
   const tx = (w - bw*k)/2 - bx*k;
   const ty = (h - bh*k)/2 - by*k;
+
   app.style.transform = "translate("+tx+"px,"+ty+"px) scale("+k+")";
   return true;
-}
-
-/* Para medir el recuadro: añade ?medir a la dirección y se verá su ancho x alto arriba a la izquierda */
-if(/[?&]medir\b/.test(location.search)){
-  const d = document.createElement("div");
-  d.style.cssText = "position:fixed;left:4px;top:4px;z-index:99999;background:#000;color:#0f0;font:12px monospace;padding:3px 6px;pointer-events:none";
-  document.body.appendChild(d);
-  setInterval(()=>{ d.textContent = (document.documentElement.clientWidth)+" x "+(document.documentElement.clientHeight); }, 400);
 }
 
 addEventListener("resize", fitMovil);
@@ -749,7 +765,11 @@ addEventListener("load", fitMovil);
 setTimeout(fitMovil, 300);
 setTimeout(fitMovil, 1200);
 if(window.ResizeObserver) new ResizeObserver(fitMovil).observe(document.documentElement);
-new MutationObserver(()=>setTimeout(fitMovil)).observe(app, {attributes:true, attributeFilter:["class"]});
+new MutationObserver(()=>setTimeout(fitMovil)).observe(app, {
+  attributes:true,
+  attributeFilter:["class"]
+});
+
 fitMovil();
 </script>
 
