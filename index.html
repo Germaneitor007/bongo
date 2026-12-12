@@ -226,6 +226,7 @@ new MutationObserver(setFace).observe(cat,{attributes:true,attributeFilter:["cla
    - móvil abierto: sale por ARRIBA del gato; zona de 268x504, ocupa todo el espacio posible
    Siempre pegado abajo a la derecha. */
 function fit(){
+  if(app.classList.contains("movil")) return;
   const w=document.documentElement.clientWidth||innerWidth, h=document.documentElement.clientHeight||innerHeight;
   const ph=app.classList.contains("phone");
   let bx=140, by=300, bw=260, bh=260, k=Math.min(w/bw,h/bh,1.5);
@@ -678,19 +679,24 @@ $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(
   #app.movil #cat{transition:right .4s}
   #app.movil.phone #phone{right:16px;bottom:138px}
   #app.movil.phone #cat{right:81px}
+  #app.movil.phone.side #phone{right:136px;bottom:16px}
+  #app.movil.phone.side #cat{right:16px}
 </style>
 <script>
-/* true = en el celular el teléfono aparece ya abierto */
+/* true = al entrar en modo móvil el teléfono aparece ya abierto */
 const ABRIR_MOVIL_AL_ENTRAR = true;
-/* Ventana estrecha en PC: si es más alta que ancha y mide como máximo este ancho (px), usa el modo móvil.
-   Pon 0 si no quieres que el PC lo use nunca. */
-const ANCHO_MAX_MOVIL = 700;
+/* PC (no táctil): cuando la web apila el bloque debajo, el recuadro se vuelve ancho.
+   Si mide al menos este ancho (px) se usa el modo móvil. La columna normal de PC es más estrecha. */
+const ANCHO_MIN_APILADO = 420;
+
+const enIframe = (()=>{ try{ return self!==top; }catch(e){ return true; } })();
+const FORZAR_MOVIL = /[?&]movil\b/.test(location.search);   /* para probar: añade ?movil a la dirección */
 
 function esMovil(){
   const w = document.documentElement.clientWidth || innerWidth;
   const h = document.documentElement.clientHeight || innerHeight;
-  const tactil = document.documentElement.classList.contains("touch");
-  return h > w && (tactil || w <= ANCHO_MAX_MOVIL);
+  if(document.documentElement.classList.contains("touch")) return h > w;   /* móvil real: como antes */
+  return FORZAR_MOVIL || (enIframe && w >= ANCHO_MIN_APILADO);
 }
 
 let eraMovil = false, abiertoAuto = false;
@@ -701,7 +707,6 @@ function fitMovil(){
   const movil = esMovil();
   app.classList.toggle("movil", movil);
 
-  /* al entrar en modo móvil se abre el teléfono; al volver al PC se cierra si lo abrió solo */
   if(movil !== eraMovil){
     eraMovil = movil;
     if(movil && ABRIR_MOVIL_AL_ENTRAR && !app.classList.contains("phone")){
@@ -717,12 +722,26 @@ function fitMovil(){
   if(!movil) return false;   /* PC: todo sigue igual */
 
   const tel = app.classList.contains("phone");
-  const [bx,by,bw,bh] = tel ? [140,62,248,498] : [184,300,290,260];
+  const tactil = document.documentElement.classList.contains("touch");
+  /* recuadro ancho en PC: teléfono y gato lado a lado para aprovechar el espacio */
+  const ks = Math.min(w/248, h/498), kl = Math.min(w/388, h/373);
+  const lado = tel && !tactil && kl > ks*1.05;
+  if(app.classList.contains("side") !== lado) app.classList.toggle("side", lado);
+
+  const [bx,by,bw,bh] = tel ? (lado ? [12,187,388,373] : [140,62,248,498]) : [184,300,290,260];
   const k = Math.min(w/bw, h/bh, tel ? 3.2 : 1.5);
   const tx = (w - bw*k)/2 - bx*k;
   const ty = (h - bh*k)/2 - by*k;
   app.style.transform = "translate("+tx+"px,"+ty+"px) scale("+k+")";
   return true;
+}
+
+/* Para medir el recuadro: añade ?medir a la dirección y se verá su ancho x alto arriba a la izquierda */
+if(/[?&]medir\b/.test(location.search)){
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;left:4px;top:4px;z-index:99999;background:#000;color:#0f0;font:12px monospace;padding:3px 6px;pointer-events:none";
+  document.body.appendChild(d);
+  setInterval(()=>{ d.textContent = (document.documentElement.clientWidth)+" x "+(document.documentElement.clientHeight); }, 400);
 }
 
 addEventListener("resize", fitMovil);
