@@ -687,15 +687,20 @@ $("#txt").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(
 /* true = al entrar en modo móvil, el teléfono aparece ya abierto */
 const ABRIR_MOVIL_AL_ENTRAR = true;
 
-/* Medidas de activación:
-   - Pestaña abierta directamente: activa el modo móvil a 776 px de ancho o menos,
-     siempre que el espacio sea vertical. La prueba dio 776 x 959 px.
-   - Dentro de Google Sites (iframe): no se puede leer el tamaño de la pestaña exterior.
-     Se detecta el diseño apilado por el ancho del propio recuadro: 420 px o más.
-   - En móviles táctiles se mantiene la detección vertical original. */
+/* Medidas de activación del modo móvil en PC:
+   - Pestaña abierta directamente: ancho de la pestaña <= 776 y espacio vertical.
+   - Dentro de Google Sites (iframe): se usa el ancho de la VENTANA del navegador (outerWidth),
+     que se puede consultar desde el propio iframe. Se resta MARGEN_VENTANA.
+   - Móviles táctiles: detección vertical original. */
 const ANCHO_MAX_PESTANA = 776;
-const ANCHO_MIN_APILADO = 420;
+const MARGEN_VENTANA = 16;
+const ANCHO_MIN_APILADO = 420;   /* respaldo si el navegador no da outerWidth */
 const enIframe = (()=>{ try{ return self !== top; }catch(e){ return true; } })();
+
+function anchoPestana(){
+  if(!enIframe) return document.documentElement.clientWidth || innerWidth;
+  return window.outerWidth ? window.outerWidth - MARGEN_VENTANA : 0;
+}
 
 function esMovil(){
   const w = document.documentElement.clientWidth || innerWidth;
@@ -703,8 +708,25 @@ function esMovil(){
   const tactil = document.documentElement.classList.contains("touch");
 
   if(tactil) return h > w;
-  if(enIframe) return w >= ANCHO_MIN_APILADO;
+  if(enIframe){
+    const p = anchoPestana();
+    return p ? p <= ANCHO_MAX_PESTANA : w >= ANCHO_MIN_APILADO;
+  }
   return h > w && w <= ANCHO_MAX_PESTANA;
+}
+
+/* El iframe no siempre recibe un evento resize cuando cambia la ventana exterior. */
+setInterval(()=>fitMovil(), 400);
+
+/* Para medir: añade ?medir a la dirección del propio recuadro de Bongo. */
+if(/[?&]medir\b/.test(location.search)){
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;left:4px;top:4px;z-index:99999;background:#000;color:#0f0;font:11px monospace;padding:3px 6px;pointer-events:none";
+  document.body.appendChild(d);
+  setInterval(()=>{
+    d.textContent = "bloque "+document.documentElement.clientWidth+"x"+document.documentElement.clientHeight
+      +" | ventana "+window.outerWidth+"x"+window.outerHeight+" | usado "+anchoPestana();
+  }, 300);
 }
 
 let eraMovil = false;
